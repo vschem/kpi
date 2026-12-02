@@ -3,7 +3,7 @@
 // 2) Deploy > New deployment > Web app   Execute as: Me   Who has access: Anyone
 // 3) คัดลอก URL ที่ลงท้าย /exec ไปใส่ใน KPI App และในแท็บ Admin ของแอปใบงาน
 // หมายเหตุ: การอ่านข้อมูล (ล็อกอินด้วยรหัสพนักงาน) คืนเฉพาะข้อมูลของรหัสนั้น ส่วนการเขียนต้องมี TOKEN
-const TOKEN = 'เปลี่ยนเป็นรหัสลับของคุณ';
+const TOKEN = 'vschem2026';
 const DAILY_COLS = ['date', 'empId', 'name', 'jobs', 'driverJobs', 'trips', 'nights', 'drops', 'kg', 'km', 'fuelL', 'fuelB', 'loadSum', 'loadN', 'chkOk', 'done'];
 const EMP_COLS = ['empId', 'name', 'role', 'active', 'startDate'];
 
