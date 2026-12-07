@@ -7,6 +7,7 @@
 const TOKEN = 'เปลี่ยนเป็นรหัสลับของคุณ';
 const DAILY_COLS = ['date', 'empId', 'name', 'jobs', 'driverJobs', 'trips', 'nights', 'drops', 'kg', 'km', 'fuelL', 'fuelB', 'loadSum', 'loadN', 'chkOk', 'done'];
 const EMP_COLS = ['empId', 'name', 'role', 'active', 'startDate', 'pinSalt', 'pinHash', 'pinMust'];
+const SC_COLS = ['month', 'key', 'value'];   // ผลประเมิน KPI Scorecard แผนกรายเดือน (key = id ตัวชี้วัด หรือ v:ทะเบียน)
 const MAN_COLS = ['month', 'empId', 'itemId', 'value'];   // ผล KPI ที่ Admin กรอกเอง (หัวข้อที่เพิ่มเอง)
 const MAX_FAIL = 5, LOCK_MIN = 15;
 
@@ -80,12 +81,13 @@ function savePin_(empId, pin, must) {
   return false;
 }
 function readConfig_() {
-  const s = sheet_('Config', ['key', 'value']), n = s.getLastRow(), cfg = { targets: {}, items: [], off: {}, updatedAt: '' };
+  const s = sheet_('Config', ['key', 'value']), n = s.getLastRow(), cfg = { targets: {}, items: [], off: {}, scorecard: null, updatedAt: '' };
   if (n < 2) return cfg;
   s.getRange(2, 1, n - 1, 2).getValues().forEach(function (r) {
     if (r[0] === 'targets') { try { cfg.targets = JSON.parse(r[1]); } catch (e) {} }
     if (r[0] === 'items') { try { cfg.items = JSON.parse(r[1]); } catch (e) {} }
     if (r[0] === 'off') { try { cfg.off = JSON.parse(r[1]); } catch (e) {} }
+    if (r[0] === 'scorecard') { try { cfg.scorecard = JSON.parse(r[1]); } catch (e) {} }
     if (r[0] === 'updatedAt') cfg.updatedAt = str_(r[1]);
   });
   return cfg;
@@ -93,7 +95,20 @@ function readConfig_() {
 function writeConfig_(c) {
   const s = sheet_('Config', ['key', 'value']), n = s.getLastRow();
   if (n > 1) s.getRange(2, 1, n - 1, 2).clearContent();
-  s.getRange(2, 1, 4, 2).setValues([['targets', JSON.stringify(c.targets || {})], ['items', JSON.stringify(c.items || [])], ['off', JSON.stringify(c.off || {})], ['updatedAt', c.updatedAt || new Date().toISOString()]]);
+  s.getRange(2, 1, 5, 2).setValues([['targets', JSON.stringify(c.targets || {})], ['items', JSON.stringify(c.items || [])], ['off', JSON.stringify(c.off || {})], ['scorecard', JSON.stringify(c.scorecard || null)], ['updatedAt', c.updatedAt || new Date().toISOString()]]);
+}
+function readSc_() {
+  const s = sheet_('SC', SC_COLS, [1, 2]), n = s.getLastRow();
+  if (n < 2) return [];
+  return s.getRange(2, 1, n - 1, SC_COLS.length).getValues().map(function (r) { return { month: str_(r[0]), key: str_(r[1]), value: r[2] === '' ? null : Number(r[2]) }; })
+    .filter(function (o) { return o.month && o.key && o.value !== null && !isNaN(o.value); });
+}
+function writeSc_(rows) {
+  const s = sheet_('SC', SC_COLS, [1, 2]), n = s.getLastRow();
+  if (n > 1) s.getRange(2, 1, n - 1, SC_COLS.length).clearContent();
+  if (!rows.length) return;
+  if (s.getMaxRows() < rows.length + 1) s.insertRowsAfter(s.getMaxRows(), rows.length + 1 - s.getMaxRows());
+  s.getRange(2, 1, rows.length, SC_COLS.length).setValues(rows.map(function (o) { return [String(o.month), String(o.key), Number(o.value)]; }));
 }
 function readManual_() {
   const s = sheet_('Manual', MAN_COLS, [1, 2, 3]), n = s.getLastRow();
@@ -168,7 +183,7 @@ function doPost(e) {
       const daily = readDaily_(), cfg = readConfig_(), em = a.emp, manual = readManual_();
       return out_({ ok: true, mustChange: em.pinMust, employee: { empId: em.empId, name: em.name, role: em.role, startDate: em.startDate },
         daily: daily.filter(function (r) { return r.empId === em.empId; }), team: team_(daily, manual), targets: cfg.targets, items: cfg.items, off: cfg.off,
-        manual: manual.filter(function (r) { return r.empId === em.empId; }), updatedAt: cfg.updatedAt });
+        manual: manual.filter(function (r) { return r.empId === em.empId; }), scorecard: cfg.scorecard, sc: readSc_(), updatedAt: cfg.updatedAt });
     }
     if (b.action === 'changepin') {
       const a = auth_(b.empId, b.pin);
@@ -194,6 +209,10 @@ function doPost(e) {
       writeDaily_(keep.concat(b.daily));
     }
     if (b.config) writeConfig_(b.config);
+    if (b.sc) {
+      const scm = b.scMonths || [];
+      writeSc_(readSc_().filter(function (r) { return scm.indexOf(r.month) < 0; }).concat(b.sc));
+    }
     if (b.manual) {
       const months = b.manualMonths || [];
       writeManual_(readManual_().filter(function (r) { return months.indexOf(r.month) < 0; }).concat(b.manual));
