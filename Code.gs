@@ -5,7 +5,7 @@
 // ความปลอดภัย: พนักงานล็อกอินด้วย "รหัสพนักงาน + PIN" ระบบคืนเฉพาะข้อมูลของรหัสนั้น
 //   PIN เก็บเป็นค่าแฮชพร้อม salt ในแท็บ Employees (ไม่เก็บ PIN จริง) ใส่ผิด 5 ครั้งล็อก 15 นาที
 const TOKEN = 'เปลี่ยนเป็นรหัสลับของคุณ';
-const DAILY_COLS = ['date', 'empId', 'name', 'jobs', 'driverJobs', 'trips', 'nights', 'drops', 'kg', 'km', 'fuelL', 'fuelB', 'loadSum', 'loadN', 'chkOk', 'done'];
+const DAILY_COLS = ['date', 'empId', 'name', 'jobs', 'driverJobs', 'trips', 'nights', 'drops', 'kg', 'km', 'fuelL', 'fuelB', 'loadSum', 'loadN', 'chkOk', 'done', 'tripPay', 'nightPay', 'verPay'];
 const EMP_COLS = ['empId', 'name', 'role', 'active', 'startDate', 'pinSalt', 'pinHash', 'pinMust'];
 const SC_COLS = ['month', 'key', 'value'];   // ผลประเมิน KPI Scorecard แผนกรายเดือน (key = id ตัวชี้วัด หรือ v:ทะเบียน)
 const MAN_COLS = ['month', 'empId', 'itemId', 'value'];   // ผล KPI ที่ Admin กรอกเอง (หัวข้อที่เพิ่มเอง)

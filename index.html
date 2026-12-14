@@ -130,6 +130,29 @@
 
       <p x-show="a.jobs === 0" class="bg-white border border-dashed border-gold-500 rounded-xl p-5 text-center text-sm text-slate-500">ยังไม่มีข้อมูลงานของคุณในเดือนนี้</p>
 
+      <!-- ค่าเที่ยวและค้างคืน -->
+      <div x-show="!off.pay" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4" style="border-left:4px solid #f4c425">
+        <div class="flex items-start justify-between gap-3">
+          <div><h3 class="font-semibold text-navy-800">ค่าเที่ยวและค้างคืน (บาท)</h3><div class="text-xs text-slate-500">เฉพาะของคุณ คำนวณจากเรทของแต่ละคน</div></div>
+          <div class="text-right"><div class="text-3xl font-bold text-navy-800" x-text="fmt(a.pay, 0)"></div><div class="text-xs text-slate-500">บาท เดือนนี้</div></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 mt-3 text-center">
+          <div class="rounded-lg bg-slate-50 p-2"><div class="text-[11px] text-slate-500" x-text="'ค่าเที่ยว (' + fmt(a.trips, 0) + ' เที่ยว)'"></div><div class="font-bold text-navy-800" x-text="fmt(a.tripPay, 0) + ' บาท'"></div></div>
+          <div class="rounded-lg p-2" style="background:#fff8dc"><div class="text-[11px] text-slate-500" x-text="'ค่าค้างคืน (' + fmt(a.nights, 0) + ' คืน)'"></div><div class="font-bold text-navy-800" x-text="fmt(a.nightPay, 0) + ' บาท'"></div></div>
+        </div>
+        <p class="text-xs text-slate-500 mt-2" x-show="a.pay > 0" x-text="'ตรวจสอบแล้ว ' + fmt(a.verPay, 0) + ' บาท · รอตรวจสอบ ' + fmt(a.pending, 0) + ' บาท (ประมาณการ อาจเปลี่ยนเมื่อผู้ดูแลตรวจสอบ)'"></p>
+        <p class="text-xs text-slate-500 mt-2" x-show="a.pay === 0">ยังไม่มีค่าเที่ยวหรือค้างคืนในเดือนนี้ (ต้องมีจำนวนเที่ยวในใบงานและเรทที่ผู้ดูแลตั้งไว้)</p>
+        <div class="flex items-end gap-2 h-24 mt-3">
+          <template x-for="h in payHistory" :key="h.month">
+            <div class="flex-1 flex flex-col items-center justify-end h-full min-w-0">
+              <div class="text-[10px] text-slate-500" x-text="h.pay ? fmt(h.pay, 0) : '-'"></div>
+              <div class="w-full rounded-t" :style="'height:' + h.pct + '%;background:' + (h.month === month ? 'linear-gradient(180deg,#f6cf45,#e0a800)' : 'linear-gradient(180deg,#8fb1e0,#154698)')"></div>
+              <div class="text-[10px] text-slate-500 mt-0.5" x-text="h.label"></div>
+            </div>
+          </template>
+        </div>
+      </div>
+
       <!-- KPI รายตัว -->
       <div class="grid sm:grid-cols-2 gap-3">
         <template x-for="c in cards" :key="c.key">
@@ -170,10 +193,10 @@
         <p x-show="!days.length" class="text-sm text-slate-500">ไม่มีข้อมูล</p>
         <div class="overflow-x-auto" x-show="days.length">
           <table class="w-full text-sm border-collapse min-w-[380px]">
-            <thead><tr class="bg-navy-50 text-navy-800"><th class="text-left p-2">วันที่</th><th class="p-2">ใบงาน</th><th class="p-2">เที่ยว</th><th class="p-2">จุดส่ง</th><th class="p-2">ตัน</th></tr></thead>
+            <thead><tr class="bg-navy-50 text-navy-800"><th class="text-left p-2">วันที่</th><th class="p-2">ใบงาน</th><th class="p-2">เที่ยว</th><th class="p-2">จุดส่ง</th><th class="p-2">ตัน</th><th class="p-2" x-show="!off.pay">ค่าเที่ยว+คืน</th></tr></thead>
             <tbody>
               <template x-for="d in days" :key="d.date">
-                <tr class="border-t border-slate-100"><td class="p-2" x-text="dayLabel(d.date)"></td><td class="p-2 text-center" x-text="d.jobs"></td><td class="p-2 text-center" x-text="d.trips"></td><td class="p-2 text-center" x-text="d.drops"></td><td class="p-2 text-center" x-text="fmt(d.kg / 1000, 1)"></td></tr>
+                <tr class="border-t border-slate-100"><td class="p-2" x-text="dayLabel(d.date)"></td><td class="p-2 text-center" x-text="d.jobs"></td><td class="p-2 text-center" x-text="d.trips"></td><td class="p-2 text-center" x-text="d.drops"></td><td class="p-2 text-center" x-text="fmt(d.kg / 1000, 1)"></td><td class="p-2 text-center" x-show="!off.pay" x-text="fmt(d.pay, 0)"></td></tr>
               </template>
             </tbody>
           </table>
@@ -360,9 +383,9 @@ function kpiApp() {
     // ---- คำนวณ KPI ----
     get roleText() { const r = this.emp && this.emp.role; return r === 'crew' ? 'ผู้ช่วย' : (r === 'driver' ? 'พนักงานขับรถ' : 'พนักงานขับรถ / ผู้ช่วย'); },
     agg(month) {
-      const rs = this.rows.filter(r => String(r.date).startsWith(month)), s = { jobs: 0, driverJobs: 0, trips: 0, nights: 0, drops: 0, kg: 0, km: 0, fuelL: 0, fuelB: 0, loadSum: 0, loadN: 0, chkOk: 0, done: 0 };
+      const rs = this.rows.filter(r => String(r.date).startsWith(month)), s = { jobs: 0, driverJobs: 0, trips: 0, nights: 0, drops: 0, kg: 0, km: 0, fuelL: 0, fuelB: 0, loadSum: 0, loadN: 0, chkOk: 0, done: 0, tripPay: 0, nightPay: 0, verPay: 0 };
       rs.forEach(r => Object.keys(s).forEach(k => { s[k] += num(r[k]); }));
-      return { jobs: s.jobs, driverJobs: s.driverJobs, crewJobs: s.jobs - s.driverJobs, trips: s.trips, nights: s.nights, fuelB: s.fuelB, drops: s.drops, tons: s.kg / 1000, km: s.km,
+      return { tripPay: s.tripPay, nightPay: s.nightPay, pay: s.tripPay + s.nightPay, verPay: s.verPay, pending: s.tripPay + s.nightPay - s.verPay, jobs: s.jobs, driverJobs: s.driverJobs, crewJobs: s.jobs - s.driverJobs, trips: s.trips, nights: s.nights, fuelB: s.fuelB, drops: s.drops, tons: s.kg / 1000, km: s.km,
         kmPerL: s.fuelL > 0 && s.km > 0 ? s.km / s.fuelL : null, load: s.loadN ? s.loadSum / s.loadN : null,
         chk: s.driverJobs ? s.chkOk / s.driverJobs * 100 : null, done: s.jobs ? s.done / s.jobs * 100 : null, days: new Set(rs.map(r => r.date)).size };
     },
@@ -408,6 +431,11 @@ function kpiApp() {
       return { rows, vehicles, total: scTotal(rows) };
     },
     get dept() { return this.deptFor(this.month); },
+    get payHistory() {
+      const L = [-5, -4, -3, -2, -1, 0].map(n => { const m = this.shift(this.month, n), [y, mo] = m.split('-').map(Number), p = this.agg(m).pay; return { month: m, label: MN[mo - 1] + ' ' + String(y + 543).slice(2), pay: p }; });
+      const mx = Math.max(1, ...L.map(x => x.pay));
+      return L.map(x => Object.assign(x, { pct: x.pay ? Math.max(6, Math.round(x.pay / mx * 100)) : 3 }));
+    },
     get a() { return this.agg(this.month); },
     get cards() { return this.cardsFor(this.month); },
     get score() { return this.scoreOf(this.month); },
@@ -421,7 +449,7 @@ function kpiApp() {
     },
     get history() { return [-5, -4, -3, -2, -1, 0].map(n => { const m = this.shift(this.month, n), [y, mo] = m.split('-').map(Number); return { month: m, label: MN[mo - 1] + ' ' + String(y + 543).slice(2), score: this.scoreOf(m) }; }); },
     get days() {
-      const map = {}; this.rows.filter(r => String(r.date).startsWith(this.month)).forEach(r => { const d = map[r.date] || (map[r.date] = { date: r.date, jobs: 0, trips: 0, drops: 0, kg: 0 }); d.jobs += num(r.jobs); d.trips += num(r.trips); d.drops += num(r.drops); d.kg += num(r.kg); });
+      const map = {}; this.rows.filter(r => String(r.date).startsWith(this.month)).forEach(r => { const d = map[r.date] || (map[r.date] = { date: r.date, jobs: 0, trips: 0, drops: 0, kg: 0, pay: 0 }); d.jobs += num(r.jobs); d.trips += num(r.trips); d.drops += num(r.drops); d.kg += num(r.kg); d.pay += num(r.tripPay) + num(r.nightPay); });
       return Object.values(map).sort((x, y) => y.date.localeCompare(x.date));
     },
     badge(c) { return c.ach === null ? 'bg-slate-100 text-slate-500' : (c.ach >= 100 ? 'bg-green-100 text-green-700' : (c.ach >= 80 ? 'bg-gold-100 text-gold-700' : 'bg-red-100 text-red-600')); },
@@ -436,12 +464,12 @@ function kpiApp() {
         for (let d = 0; d < 190; d++) {
           const dt = new Date(); dt.setDate(dt.getDate() - d); const w = dt.getDay(); if (w === 0 || w === 6 || rnd() < 0.12) continue;
           const trips = 1 + (rnd() < 0.35 ? 1 : 0), driver = i !== 3, km = driver ? Math.round(80 + rnd() * 220) : 0;
-          all.push({ date: dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'), empId: eid, name: names[i], jobs: 1, driverJobs: driver ? 1 : 0, trips, nights: 0,
+          all.push({ date: dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'), empId: eid, name: names[i], jobs: 1, driverJobs: driver ? 1 : 0, trips, nights: rnd() < 0.06 ? 1 : 0,
             drops: trips * (2 + Math.floor(rnd() * 3)), kg: Math.round(trips * (4000 + rnd() * 8000)), km, fuelL: driver ? Math.round(km / (3.8 + rnd() * 2.4)) : 0, fuelB: 0,
             loadSum: driver ? trips * Math.round(62 + rnd() * 38) : 0, loadN: driver ? trips : 0, chkOk: driver && rnd() < 0.9 ? 1 : 0, done: rnd() < 0.92 ? 1 : 0 });
         }
       });
-      all.forEach(r => { r.fuelB = Math.round(r.fuelL * 35); });
+      all.forEach(r => { r.fuelB = Math.round(r.fuelL * 35); r.tripPay = r.trips * 140; r.nightPay = r.nights * 220; r.verPay = r.done ? r.tripPay + r.nightPay : 0; });
       const mo0 = this.curMonth(), manual = [];
       [0, 1, 2, 3, 4, 5].forEach(n => { const mo = this.shift(mo0, -n); ids.forEach((eid, i) => manual.push({ month: mo, empId: eid, itemId: 'm1', value: 80 + Math.round(rnd() * 20) })); });
       return { ok: true, employee: { empId: ids[idx], name: names[idx], role: idx === 3 ? 'crew' : 'driver' }, daily: all.filter(r => r.empId === ids[idx]), team: teamCalc(all, manual),
